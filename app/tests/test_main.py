@@ -1,8 +1,8 @@
-import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+
 
 def test_read_root():
     """Kiểm tra endpoint root trả về status 200 và thông tin phiên bản hợp lệ"""
@@ -12,12 +12,8 @@ def test_read_root():
     assert data["status"] == "online"
     assert "version" in data
     assert "environment" in data
+    assert "deployment_color" in data
 
-def test_metrics_endpoint():
-    """Kiểm tra endpoint Prometheus metrics hoạt động và trả về text/plain metrics"""
-    response = client.get("/metrics")
-    assert response.status_code == 200
-    assert "http_requests_total" in response.text
 
 def test_healthcheck_endpoint():
     """
@@ -32,6 +28,7 @@ def test_healthcheck_endpoint():
     assert "version" in data
     assert "database" in data
 
+
 def test_devops_system_stats():
     """Kiểm tra endpoint cung cấp thông số OS Linux và Cgroups cho Frontend Dashboard"""
     response = client.get("/api/v1/devops/system-stats")
@@ -42,6 +39,7 @@ def test_devops_system_stats():
     assert "cgroups_limits" in data
     assert "app_version" in data
     assert "nginx_rate_limit" in data
+
 
 def test_items_endpoint_structure():
     """Kiểm tra endpoint danh sách items (trả về 200 nếu có DB, hoặc 503 nếu chưa kết nối)"""

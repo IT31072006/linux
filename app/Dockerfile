@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir --user -r requirements.txt
 FROM python:3.11-slim
 
 LABEL maintainer="DevOps Team <devops-team@linux-project.local>"
-LABEL description="FastAPI Production Service with Prometheus Instrumentation"
+LABEL description="FastAPI Sample Service behind Nginx Blue-Green Gateway"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

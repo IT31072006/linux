@@ -51,7 +51,6 @@ ufw default allow outgoing
 ufw allow 22/tcp comment 'SSH Port'
 ufw allow 80/tcp comment 'HTTP Nginx'
 ufw allow 443/tcp comment 'HTTPS Nginx'
-ufw allow 3000/tcp comment 'Grafana Dashboard'
 # Kích hoạt UFW tự động không cần prompt
 echo "y" | ufw enable || true
 
@@ -73,7 +72,7 @@ net.core.somaxconn = 65535
 net.ipv4.tcp_max_syn_backlog = 65535
 net.ipv4.ip_local_port_range = 1024 65535
 net.ipv4.tcp_tw_reuse = 1
-# Tối ưu bộ nhớ ảo và giám sát file (cho Docker & Prometheus)
+# Tối ưu bộ nhớ ảo và giám sát file cho Docker & Nginx
 fs.file-max = 2097152
 fs.inotify.max_user_watches = 524288
 EOF

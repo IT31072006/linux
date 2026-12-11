@@ -4,23 +4,16 @@ networks:
     name: devops_frontend_net
   backend_net:
     driver: bridge
-    internal: true # Bảo mật: Chặn hoàn toàn truy cập từ bên ngoài internet vào DB
+    internal: true # Bảo mật: Cô lập mạng DB nội bộ
     name: devops_backend_net
-  monitoring_net:
-    driver: bridge
-    name: devops_monitoring_net
 
 volumes:
   pg_data:
     name: devops_pg_data
-  prometheus_data:
-    name: devops_prometheus_data
-  grafana_data:
-    name: devops_grafana_data
 
 services:
   # ==========================================
-  # 1. DATABASE SERVICE (PostgreSQL 16)
+  # 1. SAMPLE DATABASE (PostgreSQL 16)
   # ==========================================
   db:
     image: postgres:16-alpine
@@ -38,7 +31,6 @@ services:
     networks:
       - backend_net
       - frontend_net
-    # Không mở port ra host để đảm bảo nguyên lý Defense in Depth
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-devops_db}"]
       interval: 10s
@@ -57,7 +49,7 @@ services:
         max-file: "3"
 
   # ==========================================
-  # 2. BACKEND API SERVICES (Blue-Green Deployment)
+  # 2. SAMPLE BACKEND INSTANCES (Blue-Green Targets)
   # ==========================================
   app_blue:
     build:
@@ -83,7 +75,6 @@ services:
     networks:
       - backend_net
       - frontend_net
-      - monitoring_net
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
       interval: 10s
@@ -125,7 +116,6 @@ services:
     networks:
       - backend_net
       - frontend_net
-      - monitoring_net
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
       interval: 10s
@@ -144,7 +134,7 @@ services:
         max-file: "3"
 
   # ==========================================
-  # 3. REVERSE PROXY & GATEWAY (Nginx)
+  # 3. CORE DEVOPS SERVICE: NGINX GATEWAY & HA
   # ==========================================
   nginx:
     image: nginx:1.25-alpine
@@ -176,79 +166,3 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-
-  # ==========================================
-  # 4. OBSERVABILITY: Host Metrics (Node Exporter)
-  # ==========================================
-  node-exporter:
-    image: prom/node-exporter:v1.7.0
-    container_name: devops_node_exporter
-    restart: unless-stopped
-    volumes:
-      - /proc:/host/proc:ro
-      - /sys:/host/sys:ro
-      - /:/rootfs:ro
-    command:
-      - '--path.procfs=/host/proc'
-      - '--path.rootfs=/rootfs'
-      - '--path.sysfs=/host/sys'
-      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
-    networks:
-      - monitoring_net
-    deploy:
-      resources:
-        limits:
-          cpus: "0.2"
-          memory: 128M
-
-  # ==========================================
-  # 5. OBSERVABILITY: Metrics Store (Prometheus)
-  # ==========================================
-  prometheus:
-    image: prom/prometheus:v2.51.0
-    container_name: devops_prometheus
-    restart: unless-stopped
-    ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
-    volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=15d'
-      - '--web.enable-lifecycle'
-    networks:
-      - monitoring_net
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 512M
-
-  # ==========================================
-  # 6. OBSERVABILITY: Visualization (Grafana)
-  # ==========================================
-  grafana:
-    image: grafana/grafana:10.4.0
-    container_name: devops_grafana
-    restart: unless-stopped
-    ports:
-      - "${GRAFANA_PORT:-3000}:3000"
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_devops_password}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - grafana_data:/var/lib/grafana
-    depends_on:
-      - prometheus
-    networks:
-      - monitoring_net
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 256M
-
